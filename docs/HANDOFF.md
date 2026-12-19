@@ -648,7 +648,13 @@ https://<public-host>/api/voice/exotel/<secret>/reading/before_meal
 https://<public-host>/api/voice/exotel/<secret>/reading/after_meal
 https://<public-host>/api/voice/exotel/<secret>/reading/bedtime
 https://<public-host>/api/voice/exotel/<secret>/reading/random
+https://<public-host>/api/voice/exotel/<secret>/keyed-answer
+https://<public-host>/api/voice/exotel/<secret>/callback
 ```
+
+The secret is part of every address, so rotating
+`HEALTHATHON_VOICE_GATEWAY_KEY` means repasting all nine. The old ones
+answer 404 from the moment the key changes.
 
 `digits` arrives wrapped in double quotes, which Exotel's documentation
 says to trim, and the adapter does. Exotel's `CallSid` plus which branch
