@@ -20,6 +20,7 @@ from healthathon.uploads.providers import (
     OpenAICompatibleClient,
 )
 from healthathon.uploads.stub import StubAgent, StubDetector
+from healthathon.uploads.trained_agent import NoModelPredictor, TrainedDocumentAgent
 from healthathon.uploads.whole_page import WholePageAgent
 
 _detector: TextDetector | None = None
@@ -79,11 +80,30 @@ def build_client(settings: Settings) -> ModelClient | None:
     return None
 
 
+def build_trained_agent(settings: Settings) -> DocumentAgent:
+    """
+    The reader trained on the deploying hospital's pages.
+
+    Without a bundle it is wired to a predictor that refuses, so asking
+    for the trained reader before one exists fails the read and stores
+    the page, rather than quietly falling back to a hosted model. A page
+    read by something other than what configuration asked for must never
+    be mistaken for a page read by the thing it named.
+    """
+    if not settings.trained_model_path:
+        return TrainedDocumentAgent(NoModelPredictor(), settings.trained_certainty_floor)
+    raise NotImplementedError(
+        "loading a trained bundle is not built yet; see docs/trained-reader.md"
+    )
+
+
 def build_agent(conn: Connection[DictRow], settings: Settings) -> DocumentAgent:
     if _agent_override is not None:
         return _agent_override
     if settings.agent_provider == "stub":
         return StubAgent()
+    if settings.agent_provider == "trained":
+        return build_trained_agent(settings)
     client = build_client(settings)
     if client is None:
         return UnreadableAgent()

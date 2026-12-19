@@ -151,6 +151,22 @@ class Settings(BaseSettings):
     # a person. Three is the deterministic layer's "ask again". Set 1 to
     # read once and skip the check, which costs a third as much.
     agent_reads: int = 3
+    # A reader trained on the deploying hospital's own pages, selected
+    # with agent_provider="trained". Empty means no bundle, and the
+    # agent then refuses to read rather than guessing, exactly as an
+    # unconfigured hosted provider does.
+    #
+    # Note before turning this on in anger: a trained reader is
+    # deterministic, so agent_reads above buys nothing. Three identical
+    # passes pass the reread check for free and hand it its full weight
+    # in the confidence score, which lets more values into the record
+    # with nobody looking. Set agent_reads=1 and settle what replaces
+    # that check against a gold set first.
+    trained_model_path: str | None = None
+    # Below this the reader will not commit to a region, and it goes to
+    # a person unread. This is the model's own certainty and it never
+    # becomes the confidence a clinician sees.
+    trained_certainty_floor: float = 0.5
     # A region blurrier than this fails the legibility check and goes to
     # a person. Edge variance measured on the crop, ignoring its border.
     #
