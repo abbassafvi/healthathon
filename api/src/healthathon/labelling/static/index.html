@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labelling</title>
+<style>
+  :root {
+    --ink: #1c1c1c; --muted: #585856; --rule: #dcdcd8; --bg: #f7f7f5;
+    --card: #ffffff; --accent: #7a2e1d; --ok: #2f6b43;
+    /* Text sitting on --accent. It flips with the accent, or the solid
+       button loses its contrast in one theme. */
+    --on-accent: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e9e9e6; --muted:#aeaea8; --rule:#3a3a38; --bg:#1a1a19;
+            --card:#232322; --accent:#e8a492; --ok:#79b894;
+            --on-accent:#1a1a19; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.5 ui-sans-serif, system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 18px;
+           border-bottom:1px solid var(--rule); background:var(--card); }
+  header b { font-size:14px; letter-spacing:.02em; }
+  .who { margin-left:auto; display:flex; gap:8px; align-items:center;
+         font-size:13px; color:var(--muted); }
+  input, select { font:inherit; padding:7px 9px; border:1px solid var(--rule);
+                  border-radius:5px; background:var(--card); color:var(--ink); }
+  main { max-width:900px; margin:0 auto; padding:20px 18px 60px; }
+  .crop { background:var(--card); border:1px solid var(--rule); border-radius:8px;
+          padding:14px; text-align:center; min-height:130px;
+          display:flex; align-items:center; justify-content:center; }
+  .crop img { max-width:100%; image-rendering:auto; }
+  .kinds { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+           gap:8px; margin-top:16px; }
+  .kind { display:flex; align-items:center; gap:9px; padding:11px 12px; cursor:pointer;
+          background:var(--card); border:1px solid var(--rule); border-radius:6px;
+          text-align:left; color:inherit; font:inherit; }
+  .kind:hover { border-color:var(--accent); }
+  .kind kbd { min-width:22px; text-align:center; padding:2px 5px; border-radius:4px;
+              border:1px solid var(--rule); background:var(--bg);
+              font:12px ui-monospace, monospace; color:var(--muted); }
+  .fields { margin-top:16px; padding:14px; background:var(--card);
+            border:1px solid var(--rule); border-radius:8px; }
+  .fields label { display:block; margin-bottom:10px; font-size:13px; color:var(--muted); }
+  .fields input { width:100%; margin-top:4px; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:12px; }
+  button.go { padding:9px 16px; border-radius:6px; border:1px solid var(--accent);
+              background:var(--accent); color:var(--on-accent); font:inherit; cursor:pointer; }
+  button.flat { padding:9px 14px; border-radius:6px; border:1px solid var(--rule);
+                background:transparent; color:var(--muted); font:inherit; cursor:pointer; }
+  .bar { height:4px; background:var(--rule); border-radius:3px; overflow:hidden; margin-top:14px; }
+  .bar i { display:block; height:100%; background:var(--ok); width:0; }
+  .stats { display:flex; gap:18px; margin-top:8px; font-size:12.5px; color:var(--muted); }
+  .note { margin-top:14px; font-size:13px; color:var(--muted); }
+  .err { color:var(--accent); }
+  .done { text-align:center; padding:60px 0; color:var(--muted); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <b>Labelling</b>
+  <span class="note" style="margin:0">One region at a time. Keys in brackets.</span>
+  <span class="who">
+    <label for="who">You</label>
+    <input id="who" placeholder="your name" autocomplete="off" size="12">
+  </span>
+</header>
+
+<main>
+  <div id="work" class="hidden">
+    <div class="crop"><img id="img" alt="the region to label"
+      src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+      hidden></div>
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="stats">
+      <span id="s-mine"></span><span id="s-done"></span><span id="s-total"></span>
+    </div>
+
+    <div id="kinds" class="kinds"></div>
+
+    <div id="fields" class="fields hidden">
+      <div id="fieldrows"></div>
+      <div class="row">
+        <button class="go" id="save">Save (Enter)</button>
+        <button class="flat" id="back">Back (Esc)</button>
+        <span class="note err" id="err" style="margin:0"></span>
+      </div>
+    </div>
+
+    <p class="note" id="guide"></p>
+  </div>
+
+  <div id="empty" class="done hidden">Nothing left to label. Thank you.</div>
+  <div id="needname" class="done">Type your name above to begin.</div>
+</main>
+
+<script>
+// An array, not an object. A JavaScript object with digit-like keys
+// iterates in numeric order, which put "I cannot read it" at the top of
+// the list instead of the bottom. The order here is the order shown, and
+// the common answer has to come first: most regions on a prescription
+// are letterhead and hold nothing to read.
+const KEYS = [
+  ["1", "nothing"], ["2", "regimen_line"], ["3", "lab_value"],
+  ["4", "requested_test"], ["5", "advice"], ["0", "unreadable"],
+];
+const BY_KEY = Object.fromEntries(KEYS);
+const TITLES = {
+  nothing: "Nothing to read",
+  regimen_line: "A medicine",
+  lab_value: "A laboratory value",
+  requested_test: "A test asked for",
+  advice: "Advice, not a medicine",
+  unreadable: "I cannot read it",
+};
+const FIELDS = {
+  regimen_line: [["drug_text","Drug, as written",true],["dose_text","Dose, as written",true],
+                 ["schedule_text","Schedule, if written",false]],
+  lab_value:    [["analyte_code","Which test",true],["value_text","Value, as written",true],
+                 ["unit_text","Unit, if written",false]],
+  requested_test:[["analyte_code","Which test",true]],
+  advice:       [["text","Advice, as written",true]],
+  nothing: [], unreadable: [],
+};
+
+let task = null, kind = null, molecules = [], started = 0;
+const $ = (id) => document.getElementById(id);
+const who = () => $("who").value.trim();
+
+$("who").value = localStorage.getItem("annotator") || "";
+$("who").addEventListener("change", () => {
+  localStorage.setItem("annotator", who()); load();
+});
+
+function buildKinds() {
+  $("kinds").innerHTML = "";
+  for (const [key, k] of KEYS) {
+    const b = document.createElement("button");
+    b.className = "kind";
+    b.innerHTML = `<kbd>${key}</kbd><span>${TITLES[k]}</span>`;
+    b.onclick = () => pick(k);
+    $("kinds").appendChild(b);
+  }
+}
+
+function pick(k) {
+  kind = k;
+  const rows = FIELDS[k];
+  if (!rows.length) { save(); return; }
+  $("fieldrows").innerHTML = "";
+  rows.forEach(([name, label, required], i) => {
+    const wrap = document.createElement("label");
+    wrap.innerHTML = `${label}${required ? "" : " (optional)"}
+      <input name="${name}" autocomplete="off" ${name === "drug_text" ? 'list="mol"' : ""}>`;
+    $("fieldrows").appendChild(wrap);
+    if (i === 0) setTimeout(() => wrap.querySelector("input").focus(), 0);
+  });
+  $("fields").classList.remove("hidden");
+  $("kinds").classList.add("hidden");
+}
+
+function reset() {
+  kind = null; $("err").textContent = "";
+  $("fields").classList.add("hidden"); $("kinds").classList.remove("hidden");
+}
+
+async function save() {
+  const fields = {};
+  for (const input of $("fieldrows").querySelectorAll("input")) {
+    if (input.value.trim()) fields[input.name] = input.value.trim();
+  }
+  const r = await fetch("/api/label", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({task_id: task.task_id, annotator: who(), kind,
+                          fields, seconds: (Date.now() - started) / 1000}),
+  });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({detail: "could not save"}));
+    $("err").textContent = body.detail || "could not save";
+    return;
+  }
+  reset(); load();
+}
+
+async function load() {
+  const name = who();
+  $("needname").classList.toggle("hidden", !!name);
+  $("work").classList.toggle("hidden", !name);
+  if (!name) return;
+
+  const r = await fetch(`/api/next?annotator=${encodeURIComponent(name)}`);
+  const data = await r.json();
+  const p = data.progress;
+  $("s-mine").textContent = `${p.remaining_for_me} left for you`;
+  $("s-done").textContent = `${p.complete} crops finished`;
+  $("s-total").textContent = `${p.total} crops in all`;
+  $("barfill").style.width = p.total ? `${(p.complete / p.total) * 100}%` : "0";
+
+  task = data.task;
+  $("empty").classList.toggle("hidden", !!task);
+  $("work").classList.toggle("hidden", !task);
+  if (!task) return;
+  $("img").src = `/api/crop/${task.crop_file}`;
+  $("img").hidden = false;
+  $("guide").textContent =
+    `Region ${task.index + 1} of this ${task.doc_type.replace("_", " ")}. ` +
+    `"Nothing to read" and "I cannot read it" are different answers: ` +
+    `the first means the region holds no clinical content, the second that it defeated you.`;
+  started = Date.now();
+  reset();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.id !== "who") {
+    if (e.key === "Enter") { e.preventDefault(); save(); }
+    if (e.key === "Escape") { e.preventDefault(); reset(); }
+    return;
+  }
+  if (e.target.id === "who") return;
+  if (!task) return;
+  if (BY_KEY[e.key]) { e.preventDefault(); pick(BY_KEY[e.key]); }
+  if (e.key === "Escape") reset();
+});
+
+$("save").onclick = save;
+$("back").onclick = reset;
+
+(async () => {
+  buildKinds();
+  const v = await fetch("/api/vocabulary").then((r) => r.json()).catch(() => null);
+  if (v) {
+    molecules = v.molecules;
+    const list = document.createElement("datalist");
+    list.id = "mol";
+    molecules.forEach((m) => {
+      const o = document.createElement("option"); o.value = m; list.appendChild(o);
+    });
+    document.body.appendChild(list);
+  }
+  load();
+})();
+</script>
+</body>
+</html>
